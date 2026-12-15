@@ -1,0 +1,214 @@
+#include<windows.h>
+#include <GL/glut.h>
+#define PI 3.1416
+#include<math.h>
+#include <cmath>
+ 
+GLfloat angle = 0;
+GLfloat rstart = 0;
+GLfloat rdirection = 0;
+ 
+GLfloat cloudx = 0;
+GLfloat suny = 0;
+int dcolor = 0;
+ 
+int sx1 = 0;
+int sx2 = 195;
+int sx3 = 255;
+int sy1 = 150;
+int sy2 = 235;
+int sy3 = 255;
+ 
+int lr = 71;
+int lg = 176;
+int lb = 69;
+int rr = 0;
+int rg = 103;
+int rb = 191;
+ 
+ 
+void drawCircle(GLfloat p1, GLfloat q1, GLfloat r1, int r, int g, int b){
+    int i;
+    int tringle2=40;
+ 
+    GLfloat tp2 =2.0f * PI;
+ 
+    glBegin (GL_TRIANGLE_FAN);
+    glColor3ub (r,g,b);
+    glVertex2f (p1,q1);
+ 
+    for(i= 0;i<=tringle2+1; i++)
+    {
+        glVertex2f (p1+(r1*cos(i*tp2/tringle2)), q1+(r1*sin(i*tp2/tringle2)));
+    }
+    glEnd ();
+}
+ 
+void display1(){
+    glRotatef(angle, 0, 0, 1);
+    glBegin(GL_TRIANGLES);
+    glColor3f(1,0,0);
+    glVertex2f(-0.2,-0.2);
+    glVertex2f(0.2,-0.2);
+    glVertex2f(0.0,0.2);
+    glEnd();
+}
+ 
+ 
+void display2(){
+ 
+    glBegin(GL_QUADS);
+    glColor3f(sx1,sx2,sx3);
+    glVertex2f(-1.0,0.2);
+    glVertex2f(1.0,0.2);
+    glColor3f(sy1, sy2, sy3);
+    glVertex2f(1.0,1.0);
+    glVertex2f(-1.0,1.0);
+    glEnd();
+ 
+    glPushMatrix();
+    //Sun and Moon
+    glTranslatef(0, suny, 0);
+    drawCircle(0.8, 1.0, 0.1, 255,255,0);
+    drawCircle(0.8, 1.95, 0.1, 255,255,255);
+    glPopMatrix();
+ 
+    glPushMatrix();
+    glTranslatef(cloudx, 0, 0);
+    //Right Cloud
+    drawCircle(0.0, 0.75, 0.14, 255,255,255);
+    drawCircle(0.16, 0.75, 0.1, 255,255,255);
+    drawCircle(-0.16, 0.75, 0.1, 255,255,255);
+ 
+    //Left Cloud
+    drawCircle(-0.7, 0.65, 0.14, 255,255,255);
+    drawCircle(-0.54, 0.65, 0.1, 255,255,255);
+    drawCircle(-0.86, 0.65, 0.1, 255,255,255);
+    glPopMatrix();
+ 
+    glBegin(GL_QUADS);
+    //Land
+    glColor3ub(lr, lg, lb);
+    glVertex2f(-1.0,0.2);
+    glVertex2f(1.0,0.2);
+    glVertex2f(1.0,-0.3);
+    glVertex2f(-1.0,-0.3);
+ 
+    //River
+    glColor3ub(rr, rg, rb);
+    glVertex2f(-1.0,-0.3);
+    glVertex2f(1.0,-0.3);
+    glVertex2f(1.0,-1.0);
+    glVertex2f(-1.0,-1.0);
+    glEnd();
+ 
+ 
+}
+ 
+void display() {
+    glClear(GL_COLOR_BUFFER_BIT);
+    glLoadIdentity();
+ 
+ 
+    display2();
+    //display1();
+ 
+    glFlush();
+}
+void keyboard(unsigned char key, int x, int y) {
+    switch(key) {
+    case 'm':
+        rstart = 1;
+        break;
+    case 's':
+        rstart = 0;
+        break;
+    case 'w':
+        rdirection = 1;
+        break;
+    case 'r':
+        rdirection = 0;
+        break;
+ 
+    }
+    glutPostRedisplay();
+}
+void update(int value) {
+ 
+    if(rstart == 1){
+        if(rdirection == 1){
+            angle = angle + 5;
+        }
+        else{
+            angle = angle - 5;
+        }
+    }
+ 
+ 
+    if(true){
+        cloudx = cloudx + 0.005;
+        if(cloudx >= 2.1){
+            cloudx = -1.6;
+        }
+    }
+    if(true){
+        suny = suny - 0.001;
+        if(suny < -1){
+            dcolor = 1;
+        }
+        if(suny < -1.8){
+            suny = 0.2;
+            dcolor = 0;
+        }
+    }
+ 
+    //If day
+    if(dcolor == 0){
+        sx1 = 0;
+        sx2 = 195;
+        sx3 = 255;
+        sy1 = 150;
+        sy2 = 235;
+        sy3 = 255;
+        //Color for land, River
+        lr = 71;
+        lg = 176;
+        lb = 69;
+        rr = 0;
+        rg = 103;
+        rb = 191;
+    }
+    //If night
+    if(dcolor == 1){
+        sx1 = 0;
+        sx2 = 0;
+        sx3 = 15;
+        sy1 = 0;
+        sy2 = 0;
+        sy3 = 0;
+ 
+        lr = 35;
+        lg = 110;
+        lb = 45;
+        rr = 25;
+        rg = 65;
+        rb = 120;
+    }
+ 
+ 
+    glutPostRedisplay();
+    glutTimerFunc(16, update, 0);
+}
+int main(int argc, char** argv) {
+    glutInit(&argc, argv);
+    glutInitDisplayMode(GLUT_SINGLE | GLUT_RGB);
+    glutInitWindowSize(500, 500);
+    glutCreateWindow("3 Transformations Demo");
+    glClearColor(1.0, 1.0, 1.0, 1.0);
+    glutDisplayFunc(display);
+    glutKeyboardFunc(keyboard);
+    //glutIdleFunc(update); //Ideal, so fast, as much fast the CPU can do.
+    glutTimerFunc(16, update, 0); //We can customize it.
+    glutMainLoop();
+    return 0;
+}
