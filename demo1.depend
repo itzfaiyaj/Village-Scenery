@@ -1,5 +1,5 @@
 # depslib dependency file v1.0
-1797342177 source:d:\sem 7\computer graphics\project\demo 1\demo1\main.cpp
+1797346752 source:d:\sem 7\computer graphics\project\demo 1\demo1\main.cpp
 	<windows.h>
 	<GL/glut.h>
 	<math.h>
