@@ -178,7 +178,7 @@ void update(int value) {
         rg = 103;
         rb = 191;
     }
-    //If night
+    //If night mode
     if(dcolor == 1){
         sx1 = 0;
         sx2 = 0;
