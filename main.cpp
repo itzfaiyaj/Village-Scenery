@@ -394,358 +394,382 @@ void drawCutCropBundle(GLfloat bx, GLfloat by, GLfloat scale) {
 }
 
 // ============================================================================
-// Detailed Human Character Function (Proper Head, Neck, Torso, Hands & Legs)
+// Simple Blocky Human Character Function (Matches linkedin-video.mp4 style)
+// Built with simple 2D shapes: Quads, Polygon, Triangles, Lines, Circle/Ellipse
 // Origin (x, y) is the ground contact between the feet.
-// facing: +1 faces right, -1 faces left (ALWAYS match walking direction!)
+// facing: +1 faces right, -1 faces left
 // ============================================================================
-void drawHumanArm(GLfloat shoulderX, GLfloat shoulderY, GLfloat angleDeg,
-                  GLfloat bendDeg, int sleeveR, int sleeveG, int sleeveB,
-                  int skinR, int skinG, int skinB, bool shaded,
-                  GLfloat& handOutX, GLfloat& handOutY) {
-    GLfloat ang1 = (angleDeg - 90.0f) * PI / 180.0f;
-    GLfloat upperLen = 0.048f;
-    GLfloat foreLen  = 0.044f;
-
-    GLfloat elbowX = shoulderX + upperLen * cos(ang1);
-    GLfloat elbowY = shoulderY + upperLen * sin(ang1);
-
-    GLfloat ang2 = (angleDeg + bendDeg - 90.0f) * PI / 180.0f;
-    GLfloat wristX = elbowX + foreLen * cos(ang2);
-    GLfloat wristY = elbowY + foreLen * sin(ang2);
-
-    drawLimb(shoulderX, shoulderY, elbowX, elbowY, 0.0115f, sleeveR, sleeveG, sleeveB, shaded);
-    drawLimb(elbowX, elbowY, wristX, wristY, 0.0090f, skinR, skinG, skinB, shaded);
-    if (shaded) {
-        drawCircleShaded(wristX, wristY, 0.0115f, skinR, skinG, skinB);
-        drawCircleShaded(wristX + 0.007f * cos(ang2 + 0.9f),
-                         wristY + 0.007f * sin(ang2 + 0.9f),
-                         0.0055f, skinR, skinG, skinB);
-    } else {
-        drawCircle(wristX, wristY, 0.0115f, skinR, skinG, skinB);
-        drawCircle(wristX + 0.007f * cos(ang2 + 0.9f),
-                   wristY + 0.007f * sin(ang2 + 0.9f),
-                   0.0055f, skinR, skinG, skinB);
-    }
-
-    handOutX = wristX;
-    handOutY = wristY;
-}
-
-void drawHumanLeg(GLfloat hipX, GLfloat hipY, GLfloat swingDeg, bool sitting,
-                  int pantR, int pantG, int pantB,
-                  int skinR, int skinG, int skinB,
-                  int shoeR, int shoeG, int shoeB, bool shaded) {
-    GLfloat kneeX, kneeY, ankleX, ankleY;
-    if (sitting) {
-        kneeX  = hipX + 0.042f;
-        kneeY  = hipY - 0.006f;
-        ankleX = kneeX + 0.010f;
-        ankleY = kneeY - 0.056f;
-    } else {
-        GLfloat rad = (swingDeg - 90.0f) * PI / 180.0f;
-        GLfloat thighLen = 0.048f;
-        GLfloat shinLen  = 0.048f;
-        kneeX = hipX + thighLen * cos(rad);
-        kneeY = hipY + thighLen * sin(rad);
-        GLfloat kneeBend = (swingDeg < 0.0f) ? swingDeg * 0.45f : -swingDeg * 0.12f;
-        GLfloat ang2 = (swingDeg + kneeBend - 90.0f) * PI / 180.0f;
-        ankleX = kneeX + shinLen * cos(ang2);
-        ankleY = kneeY + shinLen * sin(ang2);
-    }
-
-    drawLimb(hipX, hipY, kneeX, kneeY, 0.014f, pantR, pantG, pantB, shaded);
-    drawLimb(kneeX, kneeY, (kneeX + ankleX) * 0.5f, (kneeY + ankleY) * 0.5f,
-             0.0125f, pantR, pantG, pantB, shaded);
-    drawLimb((kneeX + ankleX) * 0.5f, (kneeY + ankleY) * 0.5f, ankleX, ankleY,
-             0.010f, skinR, skinG, skinB, shaded);
-
-    if (shaded) drawEllipseShaded(ankleX + 0.011f, ankleY - 0.004f, 0.018f, 0.0085f, shoeR, shoeG, shoeB);
-    else        drawEllipse(ankleX + 0.011f, ankleY - 0.004f, 0.018f, 0.0085f, shoeR, shoeG, shoeB);
-}
-
 void drawHuman(GLfloat x, GLfloat y, GLfloat scale, int facing,
                int shirtR, int shirtG, int shirtB,
                int pantR, int pantG, int pantB,
                int skinR, int skinG, int skinB,
                int hairR, int hairG, int hairB,
-               int style, GLfloat walkPhase,
+               int style,
                GLfloat backArmAngle, GLfloat frontArmAngle,
                bool happy, bool sitting, bool shaded,
                GLfloat* frontHandWorldX = NULL, GLfloat* frontHandWorldY = NULL) {
-    GLfloat swing = sitting ? 0.0f : 26.0f * sin(walkPhase);
-    GLfloat bob = sitting ? 0.0f : 0.006f * fabs(sin(walkPhase));
 
-    GLfloat fhx = 0.0f, fhy = 0.0f;
-    GLfloat bhx = 0.0f, bhy = 0.0f;
+    // Body measurements (blocky proportions matching reference video)
+    GLfloat hipY      = sitting ? 0.072f : 0.098f;
+    GLfloat torsoTopY = hipY + 0.112f;
+    GLfloat shoulderY = torsoTopY - 0.014f;
+    GLfloat headY     = torsoTopY + 0.046f;
+    GLfloat armLen    = 0.084f;
+    GLfloat shoulderX = (style == STYLE_WOMAN) ? 0.030f : 0.034f;
+    GLfloat sleeveEnd = (style == STYLE_CHILD || style == STYLE_MAN) ? -0.068f : -0.038f;
+    GLfloat armHalfW  = (style == STYLE_WOMAN) ? 0.0065f : 0.0095f;
 
-    // Ground cast shadow in world space (always stretches slightly left away from sun)
-    if (!sitting) {
-        int sAlpha = shaded ? ((dcolor == 2) ? 55 : ((dcolor == 1) ? 95 : 88)) : 82;
-        GLfloat sOffX = shaded ? ((dcolor == 1) ? -0.055f : -0.032f) : -0.012f;
-        GLfloat sRadX = shaded ? ((dcolor == 1) ? 0.088f : 0.068f) : 0.052f;
-        drawGroundShadow(x + sOffX * scale, y - 0.005f, sRadX * scale, 0.016f * scale, sAlpha);
-    }
+    int shoeR = (style == STYLE_FARMER || style == STYLE_BOATMAN) ? 72 : 22;
+    int shoeG = (style == STYLE_FARMER || style == STYLE_BOATMAN) ? 48 : 20;
+    int shoeB = (style == STYLE_FARMER || style == STYLE_BOATMAN) ? 32 : 22;
+
+    // Color tint helper values for day/evening/night
+    int sR = shaded ? clampRGB((int)(shirtR * shadeR)) : shirtR;
+    int sG = shaded ? clampRGB((int)(shirtG * shadeG)) : shirtG;
+    int sB = shaded ? clampRGB((int)(shirtB * shadeB)) : shirtB;
+    int pR = shaded ? clampRGB((int)(pantR * shadeR))  : pantR;
+    int pG = shaded ? clampRGB((int)(pantG * shadeG))  : pantG;
+    int pB = shaded ? clampRGB((int)(pantB * shadeB))  : pantB;
+    int skR = shaded ? clampRGB((int)(skinR * shadeR)) : skinR;
+    int skG = shaded ? clampRGB((int)(skinG * shadeG)) : skinG;
+    int skB = shaded ? clampRGB((int)(skinB * shadeB)) : skinB;
+    int hR = shaded ? clampRGB((int)(hairR * shadeR))  : hairR;
+    int hG = shaded ? clampRGB((int)(hairG * shadeG))  : hairG;
+    int hB = shaded ? clampRGB((int)(hairB * shadeB))  : hairB;
+    int shR = shaded ? clampRGB((int)(shoeR * shadeR)) : shoeR;
+    int shG = shaded ? clampRGB((int)(shoeG * shadeG)) : shoeG;
+    int shB = shaded ? clampRGB((int)(shoeB * shadeB)) : shoeB;
 
     glPushMatrix();
-    glTranslatef(x, y + bob * scale, 0.0f);
+    glTranslatef(x, y, 0.0f);
     glScalef(scale * facing, scale, 1.0f);
 
-    GLfloat hipY = sitting ? 0.072f : 0.098f;
-    GLfloat torsoTopY = hipY + 0.112f;
-    GLfloat shoulderY = torsoTopY - 0.016f;
-    GLfloat headCenterY = torsoTopY + 0.048f;
-
-    int shoeR = (style == STYLE_FARMER || style == STYLE_BOATMAN) ? 102 : 45;
-    int shoeG = (style == STYLE_FARMER || style == STYLE_BOATMAN) ? 72  : 38;
-    int shoeB = (style == STYLE_FARMER || style == STYLE_BOATMAN) ? 48  : 35;
-
-    // 1. Back leg
-    drawHumanLeg(-0.012f, hipY, -swing, sitting, pantR, pantG, pantB,
-                 skinR, skinG, skinB, shoeR, shoeG, shoeB, shaded);
-
-    // 2. Back arm
-    GLfloat backBend = (backArmAngle > 30.0f) ? 18.0f : 12.0f;
-    drawHumanArm(-0.022f, shoulderY, backArmAngle, backBend,
-                 shirtR, shirtG, shirtB, skinR, skinG, skinB, shaded, bhx, bhy);
-
-    // 3. Front leg
-    drawHumanLeg(0.012f, hipY, swing, sitting,
-                 clampRGB(pantR + 12), clampRGB(pantG + 12), clampRGB(pantB + 12),
-                 skinR, skinG, skinB, shoeR, shoeG, shoeB, shaded);
-
-    // Lungi / saree skirt drape over hips
-    if (style == STYLE_FARMER || style == STYLE_SELLER || style == STYLE_BOATMAN) {
-        if (shaded) setTimeColor(pantR, pantG, pantB);
-        else glColor3ub(pantR, pantG, pantB);
+    // 1. Back Leg (straight rectangular leg + flat rectangular shoe)
+    glPushMatrix();
+    glTranslatef(-0.015f, hipY, 0.0f);
+    if (sitting) {
+        glColor3ub(pR, pG, pB);
         glBegin(GL_QUADS);
-        glVertex2f(-0.030f, hipY + 0.012f);
-        glVertex2f( 0.030f, hipY + 0.012f);
-        glVertex2f( 0.034f, hipY - 0.048f);
-        glVertex2f(-0.034f, hipY - 0.048f);
+        glVertex2f(0.0f,   0.012f); glVertex2f(0.044f,  0.012f);
+        glVertex2f(0.044f,-0.012f); glVertex2f(0.0f,   -0.012f);
         glEnd();
-        if (shaded) setTimeColor(clampRGB(pantR + 35), clampRGB(pantG + 35), clampRGB(pantB + 35));
-        else glColor3ub(clampRGB(pantR + 35), clampRGB(pantG + 35), clampRGB(pantB + 35));
+        glColor3ub(pR, pG, pB);
         glBegin(GL_QUADS);
-        glVertex2f(-0.033f, hipY - 0.036f);
-        glVertex2f( 0.033f, hipY - 0.036f);
-        glVertex2f( 0.034f, hipY - 0.044f);
-        glVertex2f(-0.034f, hipY - 0.044f);
+        glVertex2f(0.030f, -0.012f); glVertex2f(0.052f, -0.012f);
+        glVertex2f(0.052f, -0.056f); glVertex2f(0.030f, -0.056f);
         glEnd();
-    } else if (style == STYLE_WOMAN) {
-        if (shaded) setTimeColor(pantR, pantG, pantB);
-        else glColor3ub(pantR, pantG, pantB);
+        glColor3ub(shR, shG, shB);
         glBegin(GL_QUADS);
-        glVertex2f(-0.030f, hipY + 0.012f);
-        glVertex2f( 0.030f, hipY + 0.012f);
-        glVertex2f( 0.040f, 0.012f);
-        glVertex2f(-0.038f, 0.012f);
+        glVertex2f(0.030f, -0.056f); glVertex2f(0.060f, -0.056f);
+        glVertex2f(0.060f, -0.068f); glVertex2f(0.030f, -0.068f);
         glEnd();
-        if (shaded) setTimeColor(235, 195, 70);
-        else glColor3ub(235, 195, 70);
-        glBegin(GL_QUADS);
-        glVertex2f(-0.038f, 0.012f);
-        glVertex2f( 0.040f, 0.012f);
-        glVertex2f( 0.040f, 0.024f);
-        glVertex2f(-0.038f, 0.024f);
-        glEnd();
-    }
-
-    // 4. Torso (subtle side shading for depth)
-    if (shaded) setTimeColor(shirtR, shirtG, shirtB);
-    else glColor3ub(shirtR, shirtG, shirtB);
-    glBegin(GL_QUADS);
-    glVertex2f(-0.028f, hipY - 0.002f);
-    glVertex2f( 0.028f, hipY - 0.002f);
-    glVertex2f( 0.035f, torsoTopY - 0.008f);
-    glVertex2f(-0.035f, torsoTopY - 0.008f);
-    glEnd();
-    // Slight shadow strip along back side of shirt
-    if (shaded) setTimeColorA(0, 0, 0, 42);
-    else glColor4ub(0, 0, 0, 42);
-    glBegin(GL_QUADS);
-    glVertex2f(-0.028f, hipY - 0.002f);
-    glVertex2f(-0.012f, hipY - 0.002f);
-    glVertex2f(-0.016f, torsoTopY - 0.008f);
-    glVertex2f(-0.035f, torsoTopY - 0.008f);
-    glEnd();
-
-    if (shaded) drawEllipseShaded(0.0f, torsoTopY - 0.010f, 0.037f, 0.014f, shirtR, shirtG, shirtB);
-    else        drawEllipse(0.0f, torsoTopY - 0.010f, 0.037f, 0.014f, shirtR, shirtG, shirtB);
-
-    // Traditional outfit accents
-    if (style == STYLE_FARMER) {
-        if (shaded) setTimeColor(205, 40, 38);
-        else glColor3ub(205, 40, 38);
-        glBegin(GL_QUADS);
-        glVertex2f(-0.028f, torsoTopY - 0.002f);
-        glVertex2f(-0.005f, torsoTopY - 0.002f);
-        glVertex2f( 0.010f, hipY + 0.032f);
-        glVertex2f(-0.014f, hipY + 0.032f);
-        glEnd();
-        if (shaded) setTimeColor(245, 240, 230);
-        else glColor3ub(245, 240, 230);
-        glBegin(GL_LINES);
-        glVertex2f(-0.020f, torsoTopY - 0.015f); glVertex2f(0.001f, torsoTopY - 0.015f);
-        glVertex2f(-0.013f, hipY + 0.052f);      glVertex2f(0.006f, hipY + 0.052f);
-        glEnd();
-    } else if (style == STYLE_WOMAN) {
-        if (shaded) setTimeColor(pantR, pantG, pantB);
-        else glColor3ub(pantR, pantG, pantB);
-        glBegin(GL_QUADS);
-        glVertex2f(-0.032f, torsoTopY - 0.004f);
-        glVertex2f(-0.008f, torsoTopY - 0.004f);
-        glVertex2f( 0.030f, hipY + 0.005f);
-        glVertex2f( 0.006f, hipY + 0.005f);
-        glEnd();
-    } else if (style == STYLE_MAN || style == STYLE_SELLER) {
-        if (shaded) setTimeColor(clampRGB(shirtR - 35), clampRGB(shirtG - 35), clampRGB(shirtB - 35));
-        else glColor3ub(clampRGB(shirtR - 35), clampRGB(shirtG - 35), clampRGB(shirtB - 35));
-        glBegin(GL_LINES);
-        glVertex2f(0.008f, torsoTopY - 0.002f);
-        glVertex2f(0.008f, torsoTopY - 0.048f);
-        glEnd();
-        drawCircle(0.008f, torsoTopY - 0.018f, 0.003f, 245, 245, 230);
-        drawCircle(0.008f, torsoTopY - 0.032f, 0.003f, 245, 245, 230);
-    }
-
-    // Belt / waist sash
-    if (style != STYLE_WOMAN) {
-        if (shaded) setTimeColor(65, 42, 24);
-        else glColor3ub(65, 42, 24);
-        glBegin(GL_QUADS);
-        glVertex2f(-0.029f, hipY + 0.003f);
-        glVertex2f( 0.029f, hipY + 0.003f);
-        glVertex2f( 0.029f, hipY - 0.007f);
-        glVertex2f(-0.029f, hipY - 0.007f);
-        glEnd();
-    }
-
-    // 5. Neck
-    if (shaded) setTimeColor(skinR, skinG, skinB);
-    else glColor3ub(skinR, skinG, skinB);
-    glBegin(GL_QUADS);
-    glVertex2f(-0.010f, torsoTopY - 0.006f);
-    glVertex2f( 0.010f, torsoTopY - 0.006f);
-    glVertex2f( 0.010f, headCenterY - 0.024f);
-    glVertex2f(-0.010f, headCenterY - 0.024f);
-    glEnd();
-
-    // 6. Head, Ears, Hair, Face
-    if (shaded) drawCircleShaded(-0.031f, headCenterY - 0.002f, 0.008f, skinR - 10, skinG - 10, skinB - 10);
-    else        drawCircle(-0.031f, headCenterY - 0.002f, 0.008f, clampRGB(skinR - 10), clampRGB(skinG - 10), clampRGB(skinB - 10));
-
-    if (style == STYLE_WOMAN) {
-        if (shaded) drawCircleShaded(-0.034f, headCenterY + 0.004f, 0.018f, hairR, hairG, hairB);
-        else        drawCircle(-0.034f, headCenterY + 0.004f, 0.018f, hairR, hairG, hairB);
-        if (shaded) drawCircleShaded(-0.026f, headCenterY + 0.016f, 0.006f, 235, 70, 95);
-        else        drawCircle(-0.026f, headCenterY + 0.016f, 0.006f, 235, 70, 95);
-    }
-
-    if (shaded) drawCircleShaded(0.0f, headCenterY, 0.034f, skinR, skinG, skinB);
-    else        drawCircle(0.0f, headCenterY, 0.034f, skinR, skinG, skinB);
-
-    // Hair cap
-    if (shaded) setTimeColor(hairR, hairG, hairB);
-    else glColor3ub(hairR, hairG, hairB);
-    glBegin(GL_TRIANGLE_FAN);
-    glVertex2f(-0.004f, headCenterY + 0.010f);
-    for (int i = 0; i <= 18; i++) {
-        GLfloat a = (25.0f + i * 11.5f) * PI / 180.0f;
-        glVertex2f(0.0f + 0.036f * cos(a), headCenterY + 0.035f * sin(a));
-    }
-    glEnd();
-
-    // Eyes
-    drawCircle(0.008f, headCenterY + 0.004f, 0.0048f, 255, 255, 255);
-    drawCircle(0.021f, headCenterY + 0.004f, 0.0048f, 255, 255, 255);
-    drawCircle(0.010f, headCenterY + 0.004f, 0.0028f, 25, 20, 18);
-    drawCircle(0.022f, headCenterY + 0.004f, 0.0028f, 25, 20, 18);
-
-    // Eyebrows
-    glColor3ub(clampRGB(hairR), clampRGB(hairG), clampRGB(hairB));
-    glLineWidth(1.5f);
-    glBegin(GL_LINES);
-    glVertex2f(0.003f, headCenterY + 0.012f); glVertex2f(0.013f, headCenterY + 0.013f);
-    glVertex2f(0.017f, headCenterY + 0.013f); glVertex2f(0.026f, headCenterY + 0.011f);
-    glEnd();
-    glLineWidth(1.0f);
-
-    // Nose
-    if (shaded) drawCircleShaded(0.019f, headCenterY - 0.004f, 0.0032f, skinR - 22, skinG - 22, skinB - 22);
-    else        drawCircle(0.019f, headCenterY - 0.004f, 0.0032f, clampRGB(skinR - 22), clampRGB(skinG - 22), clampRGB(skinB - 22));
-
-    // Rosy cheek for kids & women
-    if (style == STYLE_CHILD || style == STYLE_WOMAN) {
-        drawCircleA(0.004f, headCenterY - 0.006f, 0.0065f, 240, 120, 120, 95);
-    }
-
-    // Smile
-    glColor3ub(135, 45, 40);
-    glLineWidth(1.4f);
-    glBegin(GL_LINE_STRIP);
-    if (happy) {
-        for (int i = 0; i <= 10; i++) {
-            GLfloat a = PI + 0.15f + i * (PI - 0.3f) / 10.0f;
-            glVertex2f(0.014f + 0.011f * cos(a), headCenterY - 0.010f + 0.009f * sin(a));
-        }
     } else {
-        for (int i = 0; i <= 8; i++) {
-            GLfloat a = PI + 0.35f + i * (PI - 0.7f) / 8.0f;
-            glVertex2f(0.014f + 0.009f * cos(a), headCenterY - 0.011f + 0.005f * sin(a));
+        glColor3ub(pR, pG, pB);
+        glBegin(GL_QUADS);
+        glVertex2f(-0.012f,  0.0f);    glVertex2f( 0.012f,  0.0f);
+        glVertex2f( 0.012f, -0.086f);  glVertex2f(-0.012f, -0.086f);
+        glEnd();
+        glColor3ub(shR, shG, shB);
+        glBegin(GL_QUADS);
+        glVertex2f(-0.012f, -0.086f);  glVertex2f( 0.018f, -0.086f);
+        glVertex2f( 0.018f, -0.098f);  glVertex2f(-0.012f, -0.098f);
+        glEnd();
+    }
+    glPopMatrix();
+
+    // 2. Back Arm (rectangular sleeve + skin forearm/hand)
+    glPushMatrix();
+    glTranslatef(-shoulderX, shoulderY, 0.0f);
+    glRotatef(backArmAngle, 0.0f, 0.0f, 1.0f);
+    glColor3ub(sR, sG, sB);
+    glBegin(GL_QUADS);
+    glVertex2f(-armHalfW, 0.0f);      glVertex2f( armHalfW, 0.0f);
+    glVertex2f( armHalfW, sleeveEnd); glVertex2f(-armHalfW, sleeveEnd);
+    glEnd();
+    glColor3ub(skR, skG, skB);
+    glBegin(GL_QUADS);
+    glVertex2f(-armHalfW * 0.85f, sleeveEnd); glVertex2f( armHalfW * 0.85f, sleeveEnd);
+    glVertex2f( armHalfW * 0.85f, -armLen);   glVertex2f(-armHalfW * 0.85f, -armLen);
+    glEnd();
+    glPopMatrix();
+
+    // 3. Front Leg (straight rectangular leg + flat rectangular shoe)
+    glPushMatrix();
+    glTranslatef(0.015f, hipY, 0.0f);
+    if (sitting) {
+        glColor3ub(clampRGB(pR + 8), clampRGB(pG + 8), clampRGB(pB + 8));
+        glBegin(GL_QUADS);
+        glVertex2f(0.0f,   0.012f); glVertex2f(0.044f,  0.012f);
+        glVertex2f(0.044f,-0.012f); glVertex2f(0.0f,   -0.012f);
+        glEnd();
+        glColor3ub(clampRGB(pR + 8), clampRGB(pG + 8), clampRGB(pB + 8));
+        glBegin(GL_QUADS);
+        glVertex2f(0.030f, -0.012f); glVertex2f(0.052f, -0.012f);
+        glVertex2f(0.052f, -0.056f); glVertex2f(0.030f, -0.056f);
+        glEnd();
+        glColor3ub(shR, shG, shB);
+        glBegin(GL_QUADS);
+        glVertex2f(0.030f, -0.056f); glVertex2f(0.060f, -0.056f);
+        glVertex2f(0.060f, -0.068f); glVertex2f(0.030f, -0.068f);
+        glEnd();
+    } else {
+        glColor3ub(clampRGB(pR + 8), clampRGB(pG + 8), clampRGB(pB + 8));
+        glBegin(GL_QUADS);
+        glVertex2f(-0.012f,  0.0f);    glVertex2f( 0.012f,  0.0f);
+        glVertex2f( 0.012f, -0.086f);  glVertex2f(-0.012f, -0.086f);
+        glEnd();
+        glColor3ub(shR, shG, shB);
+        glBegin(GL_QUADS);
+        glVertex2f(-0.012f, -0.086f);  glVertex2f( 0.018f, -0.086f);
+        glVertex2f( 0.018f, -0.098f);  glVertex2f(-0.012f, -0.098f);
+        glEnd();
+    }
+    glPopMatrix();
+
+    // 4. Lower outfit / Body (crisp flat rectangles/trapezoid like reference video)
+    if (style == STYLE_WOMAN) {
+        // Trapezoid saree/dress with gold diagonal pallu & gold bottom border
+        glColor3ub(pR, pG, pB);
+        glBegin(GL_POLYGON);
+        glVertex2f(-0.030f, torsoTopY);
+        glVertex2f( 0.030f, torsoTopY);
+        glVertex2f( 0.044f, hipY - 0.022f);
+        glVertex2f(-0.044f, hipY - 0.022f);
+        glEnd();
+        // Diagonal gold saree sash
+        if (shaded) setTimeColor(235, 195, 45);
+        else glColor3ub(235, 195, 45);
+        glBegin(GL_QUADS);
+        glVertex2f(-0.022f, torsoTopY);
+        glVertex2f(-0.004f, torsoTopY);
+        glVertex2f( 0.034f, hipY - 0.018f);
+        glVertex2f( 0.014f, hipY - 0.018f);
+        glEnd();
+        // Gold bottom border stripe
+        glBegin(GL_QUADS);
+        glVertex2f(-0.044f, hipY - 0.014f);
+        glVertex2f( 0.044f, hipY - 0.014f);
+        glVertex2f( 0.044f, hipY - 0.024f);
+        glVertex2f(-0.044f, hipY - 0.024f);
+        glEnd();
+    } else {
+        // Optional flat rectangular lungi wrap for village roles
+        if (style == STYLE_FARMER || style == STYLE_SELLER || style == STYLE_BOATMAN) {
+            glColor3ub(pR, pG, pB);
+            glBegin(GL_QUADS);
+            glVertex2f(-0.034f, hipY + 0.008f); glVertex2f( 0.034f, hipY + 0.008f);
+            glVertex2f( 0.036f, hipY - 0.046f); glVertex2f(-0.036f, hipY - 0.046f);
+            glEnd();
+            glColor3ub(clampRGB(pR + 36), clampRGB(pG + 36), clampRGB(pB + 36));
+            glLineWidth(2.0f);
+            glBegin(GL_LINES);
+            glVertex2f(-0.035f, hipY - 0.038f);
+            glVertex2f( 0.035f, hipY - 0.038f);
+            glEnd();
+            glLineWidth(1.0f);
+        }
+
+        // Solid crisp boxy shirt/jacket rectangle (no curved shoulders)
+        glColor3ub(sR, sG, sB);
+        glBegin(GL_QUADS);
+        glVertex2f(-0.035f, hipY);      glVertex2f( 0.035f, hipY);
+        glVertex2f( 0.035f, torsoTopY); glVertex2f(-0.035f, torsoTopY);
+        glEnd();
+
+        // Simple role accents
+        if (style == STYLE_FARMER) {
+            if (shaded) setTimeColor(205, 40, 38);
+            else glColor3ub(205, 40, 38);
+            glBegin(GL_QUADS);
+            glVertex2f(-0.030f, torsoTopY);       glVertex2f(-0.010f, torsoTopY);
+            glVertex2f( 0.012f, hipY + 0.024f);   glVertex2f(-0.008f, hipY + 0.024f);
+            glEnd();
+        } else if (style == STYLE_MAN || style == STYLE_SELLER) {
+            glColor3ub(clampRGB(sR - 35), clampRGB(sG - 35), clampRGB(sB - 35));
+            glBegin(GL_LINES);
+            glVertex2f(0.006f, torsoTopY);
+            glVertex2f(0.006f, hipY + 0.028f);
+            glEnd();
+            glColor3ub(245, 245, 232);
+            glPointSize(2.6f);
+            glBegin(GL_POINTS);
+            glVertex2f(0.006f, torsoTopY - 0.022f);
+            glVertex2f(0.006f, torsoTopY - 0.044f);
+            glEnd();
+            glPointSize(1.0f);
         }
     }
-    glEnd();
-    glLineWidth(1.0f);
 
-    // Headwear per role
-    if (style == STYLE_FARMER) {
-        if (shaded) setTimeColor(228, 188, 86);
-        else glColor3ub(228, 188, 86);
+    // 5. Neck (short crisp flat rectangle)
+    glColor3ub(skR, skG, skB);
+    glBegin(GL_QUADS);
+    glVertex2f(-0.012f, torsoTopY);     glVertex2f( 0.012f, torsoTopY);
+    glVertex2f( 0.012f, headY - 0.020f); glVertex2f(-0.012f, headY - 0.020f);
+    glEnd();
+
+    // 6. Head, Ears, Hair & Face
+    if (style == STYLE_WOMAN) {
+        // Mother style from video: oval face, flat black hair band, round hair bun
+        drawCircle(-0.038f, headY + 0.004f, 0.014f, hR, hG, hB);
+        if (shaded) drawCircleShaded(-0.032f, headY + 0.014f, 0.0045f, 235, 70, 95);
+        else        drawCircle(-0.032f, headY + 0.014f, 0.0045f, 235, 70, 95);
+
+        drawEllipse(0.0f, headY, 0.032f, 0.026f, skR, skG, skB);
+
+        // Flat black hair cap across top
+        glColor3ub(hR, hG, hB);
+        glBegin(GL_POLYGON);
+        glVertex2f(-0.032f, headY + 0.008f);
+        glVertex2f( 0.032f, headY + 0.008f);
+        glVertex2f( 0.028f, headY + 0.028f);
+        glVertex2f(-0.028f, headY + 0.028f);
+        glEnd();
+
+        // Eyes (small crisp dark squares)
+        glColor3ub(22, 18, 18);
+        glBegin(GL_QUADS);
+        glVertex2f( 0.001f, headY + 0.004f); glVertex2f( 0.007f, headY + 0.004f);
+        glVertex2f( 0.007f, headY - 0.001f); glVertex2f( 0.001f, headY - 0.001f);
+        glVertex2f( 0.016f, headY + 0.004f); glVertex2f( 0.022f, headY + 0.004f);
+        glVertex2f( 0.022f, headY - 0.001f); glVertex2f( 0.016f, headY - 0.001f);
+        glEnd();
+
+        // Red bindi
+        glColor3ub(220, 35, 45);
+        glPointSize(3.0f);
+        glBegin(GL_POINTS);
+        glVertex2f(0.012f, headY + 0.009f);
+        glEnd();
+        glPointSize(1.0f);
+
+        // Mouth
+        glColor3ub(150, 38, 36);
+        glBegin(GL_QUADS);
+        glVertex2f(0.006f, headY - 0.011f); glVertex2f(0.020f, headY - 0.011f);
+        glVertex2f(0.020f, headY - (happy ? 0.018f : 0.015f));
+        glVertex2f(0.006f, headY - (happy ? 0.018f : 0.015f));
+        glEnd();
+    } else {
+        // Boy / Teacher / Background human style from video:
+        // flat rectangular face + small triangular ears + flat black trapezoid hair
+        glColor3ub(skR, skG, skB);
         glBegin(GL_TRIANGLES);
-        glVertex2f(-0.070f, headCenterY + 0.016f);
-        glVertex2f( 0.070f, headCenterY + 0.016f);
-        glVertex2f( 0.000f, headCenterY + 0.074f);
+        // Left ear
+        glVertex2f(-0.031f, headY + 0.006f);
+        glVertex2f(-0.031f, headY - 0.008f);
+        glVertex2f(-0.041f, headY - 0.002f);
+        // Right ear
+        glVertex2f( 0.031f, headY + 0.006f);
+        glVertex2f( 0.031f, headY - 0.008f);
+        glVertex2f( 0.041f, headY - 0.002f);
         glEnd();
-        if (shaded) setTimeColor(186, 144, 52);
-        else glColor3ub(186, 144, 52);
+
+        // Rectangular face
         glBegin(GL_QUADS);
-        glVertex2f(-0.070f, headCenterY + 0.014f);
-        glVertex2f( 0.070f, headCenterY + 0.014f);
-        glVertex2f( 0.068f, headCenterY + 0.020f);
-        glVertex2f(-0.068f, headCenterY + 0.020f);
+        glVertex2f(-0.031f, headY - 0.025f); glVertex2f( 0.031f, headY - 0.025f);
+        glVertex2f( 0.031f, headY + 0.024f); glVertex2f(-0.031f, headY + 0.024f);
         glEnd();
-    } else if (style == STYLE_SELLER) {
-        if (shaded) drawEllipseShaded(0.0f, headCenterY + 0.024f, 0.036f, 0.018f, 248, 248, 242);
-        else        drawEllipse(0.0f, headCenterY + 0.024f, 0.036f, 0.018f, 248, 248, 242);
-        if (shaded) setTimeColor(215, 215, 205);
-        else glColor3ub(215, 215, 205);
+
+        // Flat trapezoid black hair cap on top
+        glColor3ub(hR, hG, hB);
+        glBegin(GL_POLYGON);
+        glVertex2f(-0.033f, headY + 0.010f);
+        glVertex2f( 0.033f, headY + 0.010f);
+        glVertex2f( 0.027f, headY + 0.034f);
+        glVertex2f(-0.027f, headY + 0.034f);
+        glEnd();
+
+        // Eyes (two crisp dark squares)
+        glColor3ub(20, 18, 18);
         glBegin(GL_QUADS);
-        glVertex2f(-0.035f, headCenterY + 0.018f);
-        glVertex2f( 0.035f, headCenterY + 0.018f);
-        glVertex2f( 0.035f, headCenterY + 0.024f);
-        glVertex2f(-0.035f, headCenterY + 0.024f);
+        glVertex2f(-0.004f, headY + 0.004f); glVertex2f( 0.003f, headY + 0.004f);
+        glVertex2f( 0.003f, headY - 0.002f); glVertex2f(-0.004f, headY - 0.002f);
+        glVertex2f( 0.014f, headY + 0.004f); glVertex2f( 0.021f, headY + 0.004f);
+        glVertex2f( 0.021f, headY - 0.002f); glVertex2f( 0.014f, headY - 0.002f);
         glEnd();
-    } else if (style == STYLE_BOATMAN) {
-        if (shaded) setTimeColor(215, 50, 45);
-        else glColor3ub(215, 50, 45);
+
+        // Nose (tiny shaded quad)
+        glColor3ub(clampRGB(skR - 30), clampRGB(skG - 30), clampRGB(skB - 30));
         glBegin(GL_QUADS);
-        glVertex2f(-0.036f, headCenterY + 0.016f);
-        glVertex2f( 0.035f, headCenterY + 0.016f);
-        glVertex2f( 0.033f, headCenterY + 0.028f);
-        glVertex2f(-0.035f, headCenterY + 0.028f);
+        glVertex2f(0.007f, headY - 0.006f); glVertex2f(0.011f, headY - 0.006f);
+        glVertex2f(0.011f, headY - 0.009f); glVertex2f(0.007f, headY - 0.009f);
         glEnd();
+
+        // Mouth (simple crisp line or small rectangle when happy)
+        if (happy) {
+            glColor3ub(25, 20, 20);
+            glBegin(GL_QUADS);
+            glVertex2f(0.000f, headY - 0.014f); glVertex2f(0.018f, headY - 0.014f);
+            glVertex2f(0.018f, headY - 0.020f); glVertex2f(0.000f, headY - 0.020f);
+            glEnd();
+        } else {
+            glColor3ub(40, 32, 30);
+            glLineWidth(1.5f);
+            glBegin(GL_LINES);
+            glVertex2f(0.001f, headY - 0.016f);
+            glVertex2f(0.017f, headY - 0.016f);
+            glEnd();
+            glLineWidth(1.0f);
+        }
+
+        // Headwear per role (simple flat geometric shapes)
+        if (style == STYLE_FARMER) {
+            if (shaded) setTimeColor(228, 188, 86);
+            else glColor3ub(228, 188, 86);
+            glBegin(GL_POLYGON);
+            glVertex2f(-0.068f, headY + 0.018f);
+            glVertex2f( 0.068f, headY + 0.018f);
+            glVertex2f( 0.000f, headY + 0.072f);
+            glEnd();
+            if (shaded) setTimeColor(186, 144, 52);
+            else glColor3ub(186, 144, 52);
+            glLineWidth(2.0f);
+            glBegin(GL_LINES);
+            glVertex2f(-0.068f, headY + 0.018f);
+            glVertex2f( 0.068f, headY + 0.018f);
+            glEnd();
+            glLineWidth(1.0f);
+        } else if (style == STYLE_SELLER) {
+            if (shaded) setTimeColor(248, 248, 242);
+            else glColor3ub(248, 248, 242);
+            glBegin(GL_QUADS);
+            glVertex2f(-0.032f, headY + 0.020f); glVertex2f( 0.032f, headY + 0.020f);
+            glVertex2f( 0.026f, headY + 0.038f); glVertex2f(-0.026f, headY + 0.038f);
+            glEnd();
+        } else if (style == STYLE_BOATMAN) {
+            if (shaded) setTimeColor(215, 50, 45);
+            else glColor3ub(215, 50, 45);
+            glBegin(GL_QUADS);
+            glVertex2f(-0.033f, headY + 0.018f); glVertex2f( 0.033f, headY + 0.018f);
+            glVertex2f( 0.033f, headY + 0.030f); glVertex2f(-0.033f, headY + 0.030f);
+            glEnd();
+        }
     }
 
-    // 7. Front arm
-    GLfloat frontBend = (frontArmAngle > 25.0f) ? 20.0f : 14.0f;
-    drawHumanArm(0.020f, shoulderY, frontArmAngle, frontBend,
-                 clampRGB(shirtR + 10), clampRGB(shirtG + 10), clampRGB(shirtB + 10),
-                 skinR, skinG, skinB, shaded, fhx, fhy);
+    // 7. Front Arm (rectangular sleeve + skin forearm/hand)
+    glPushMatrix();
+    glTranslatef(shoulderX, shoulderY, 0.0f);
+    glRotatef(frontArmAngle, 0.0f, 0.0f, 1.0f);
+    glColor3ub(clampRGB(sR + 6), clampRGB(sG + 6), clampRGB(sB + 6));
+    glBegin(GL_QUADS);
+    glVertex2f(-armHalfW, 0.0f);      glVertex2f( armHalfW, 0.0f);
+    glVertex2f( armHalfW, sleeveEnd); glVertex2f(-armHalfW, sleeveEnd);
+    glEnd();
+    glColor3ub(skR, skG, skB);
+    glBegin(GL_QUADS);
+    glVertex2f(-armHalfW * 0.85f, sleeveEnd); glVertex2f( armHalfW * 0.85f, sleeveEnd);
+    glVertex2f( armHalfW * 0.85f, -armLen);   glVertex2f(-armHalfW * 0.85f, -armLen);
+    glEnd();
+    glPopMatrix();
 
     glPopMatrix();
 
-    if (frontHandWorldX != NULL) *frontHandWorldX = x + facing * scale * fhx;
-    if (frontHandWorldY != NULL) *frontHandWorldY = y + bob * scale + scale * fhy;
+    // Return front hand position so kites, ice cream, nuts, balloons & hoe attach cleanly
+    GLfloat rad = frontArmAngle * PI / 180.0f;
+    GLfloat localHandX = shoulderX + armLen * sin(rad);
+    GLfloat localHandY = shoulderY - armLen * cos(rad);
+    if (frontHandWorldX != NULL) *frontHandWorldX = x + facing * scale * localHandX;
+    if (frontHandWorldY != NULL) *frontHandWorldY = y + scale * localHandY;
 }
 
 // ============================================================================
@@ -809,7 +833,6 @@ void drawSingleCloud(GLfloat cx, GLfloat cy, GLfloat s) {
     drawCircleShaded( 0.00f * s,  0.00f * s, 0.088f * s, 255, 255, 255);
     drawCircleShaded( 0.10f * s,  0.02f * s, 0.095f * s, 255, 255, 255);
     drawCircleShaded( 0.20f * s, -0.01f * s, 0.072f * s, 255, 255, 255);
-    drawEllipseShaded(0.05f * s, -0.035f * s, 0.20f * s, 0.042f * s, 236, 244, 250);
     glPopMatrix();
 }
 
@@ -1269,14 +1292,14 @@ void drawBoat(GLfloat boatX, bool rowing, bool showSeller, bool nightLantern) {
     drawHuman(0.115f, -0.80f, 0.88f, -1,
               195, 55, 48, 52, 74, 112,
               218, 168, 122, 32, 24, 20,
-              STYLE_BOATMAN, 0.0f, 38.0f + oarAngle * 0.4f, 48.0f + oarAngle * 0.5f,
+              STYLE_BOATMAN, 38.0f, 48.0f,
               false, true, true);
 
     if (showSeller) {
         drawHuman(-0.055f, -0.80f, 0.88f, -1,
                   20, 152, 102, 112, 78, 46,
                   224, 174, 128, 30, 22, 18,
-                  STYLE_SELLER, 0.0f, 22.0f, 42.0f,
+                  STYLE_SELLER, 22.0f, 42.0f,
                   true, true, true);
         drawNutBasket(-0.125f, -0.73f, 0.85f);
     }
@@ -1364,7 +1387,6 @@ void drawVillageNutScene() {
     GLfloat sellerX = -0.43f;
     GLfloat sellerY = -0.60f;
     int sellerFacing = -1;
-    GLfloat sellerWalkPhase = 0.0f;
     GLfloat sellerFrontArm = 36.0f;
     GLfloat sellerBackArm  = 24.0f;
     bool sellerHappy = false;
@@ -1384,22 +1406,20 @@ void drawVillageNutScene() {
             sellerVisible = false;
         } else if (storyTime < 7.1f) {
             boatX = 0.16f;
-            GLfloat stepOff = phaseT(storyTime, 5.5f, 7.1f);
+            GLfloat stepOff = linearT(storyTime, 5.5f, 7.1f);
             sellerX = lerpF(0.10f, 0.16f, stepOff);
             sellerY = lerpF(-0.74f, -0.60f, stepOff);
             sellerFacing = 1;
-            sellerWalkPhase = tick * 6.5f;
         } else if (storyTime < 10.6f) {
             boatX = 0.16f;
-            GLfloat walkLeft = phaseT(storyTime, 7.1f, 10.6f);
+            GLfloat walkLeft = linearT(storyTime, 7.1f, 10.6f);
             sellerX = lerpF(0.16f, -0.43f, walkLeft);
             sellerY = -0.60f;
             sellerFacing = -1;
-            sellerWalkPhase = (walkLeft < 1.0f) ? tick * 7.2f : 0.0f;
             sellerFrontArm = 44.0f;
             sellerBackArm  = 26.0f;
         } else {
-            // Proper hand-to-hand selling sequence (10.6s -> 18.5s)
+            // Simple selling sequence (10.6s -> 18.5s)
             boatX = 0.16f;
             sellerX = -0.43f;
             sellerY = -0.60f;
@@ -1407,27 +1427,19 @@ void drawVillageNutScene() {
             sellerHappy = true;
 
             if (storyTime < 12.2f) {
-                // Reach into basket & extend pink ice-cream cone to blue child's hand
-                GLfloat r = phaseT(storyTime, 10.8f, 12.0f);
-                sellerFrontArm = lerpF(30.0f, 66.0f, r);
+                sellerFrontArm = 58.0f;
                 sellerHoldingIceCream = (storyTime >= 11.1f);
             } else if (storyTime < 13.6f) {
-                // Blue child now holds ice-cream cone; seller brings hand back to basket
                 child2HasIceCream = true;
-                GLfloat r = phaseT(storyTime, 12.2f, 13.0f);
-                sellerFrontArm = lerpF(66.0f, 30.0f, r);
+                sellerFrontArm = 36.0f;
             } else if (storyTime < 14.9f) {
-                // Reach out & hand golden nut packet right into red child's hand
                 child2HasIceCream = true;
-                GLfloat r = phaseT(storyTime, 13.6f, 14.6f);
-                sellerFrontArm = lerpF(30.0f, 66.0f, r);
+                sellerFrontArm = 58.0f;
                 sellerHoldingNut = (storyTime >= 13.9f);
             } else {
-                // Both children hold their own treats happily!
                 child2HasIceCream = true;
                 child1HasNut = true;
-                GLfloat r = phaseT(storyTime, 14.9f, 15.8f);
-                sellerFrontArm = lerpF(66.0f, 28.0f, r);
+                sellerFrontArm = 30.0f;
             }
             sellerBackArm = -16.0f;
         }
@@ -1439,26 +1451,24 @@ void drawVillageNutScene() {
             sellerY = -0.60f;
             sellerFacing = -1;
             sellerHappy = true;
-            sellerFrontArm = 46.0f + 12.0f * sin(tick * 3.2f); // Friendly wave goodbye
+            sellerFrontArm = 46.0f;
             sellerBackArm  = -16.0f;
             child1HasNut = true;
             child2HasIceCream = true;
         } else if (storyTime < 45.8f) {
             boatX = 0.16f;
-            GLfloat walkBack = phaseT(storyTime, 41.2f, 45.8f);
+            GLfloat walkBack = linearT(storyTime, 41.2f, 45.8f);
             sellerX = lerpF(-0.43f, 0.16f, walkBack);
             sellerY = -0.60f;
             sellerFacing = 1; // Walking RIGHT toward the boat!
-            sellerWalkPhase = tick * 7.2f;
             sellerFrontArm = 42.0f;
             sellerBackArm  = 24.0f;
         } else if (storyTime < 47.6f) {
             boatX = 0.16f;
-            GLfloat board = phaseT(storyTime, 45.8f, 47.6f);
+            GLfloat board = linearT(storyTime, 45.8f, 47.6f);
             sellerX = lerpF(0.16f, 0.10f, board);
             sellerY = lerpF(-0.60f, -0.74f, board);
             sellerFacing = -1;
-            sellerWalkPhase = tick * 6.0f;
         } else {
             GLfloat retT = phaseT(storyTime, 47.6f, 55.6f);
             boatX = lerpF(0.16f, 1.55f, retT);
@@ -1476,7 +1486,6 @@ void drawVillageNutScene() {
     GLfloat cY[2] = {-0.60f, -0.60f};
     GLfloat cScale[2] = {0.80f, 0.78f};
     int cFacing[2] = {1, 1};
-    GLfloat cWalk[2] = {0.0f, 0.0f};
     GLfloat cBackArm[2] = {-18.0f, -18.0f};
     GLfloat cFrontArm[2] = {136.0f, 136.0f};
     bool cHappy[2] = {false, false};
@@ -1486,27 +1495,23 @@ void drawVillageNutScene() {
 
     if (isScene1 && storyTime >= 10.6f) {
         if (storyTime < 12.2f) {
-            // Child 2 reaches forward to receive ice cream; Child 1 watches happily
-            GLfloat r = phaseT(storyTime, 10.8f, 12.0f);
-            cFrontArm[1] = lerpF(136.0f, 84.0f, r);
+            cFrontArm[1] = 84.0f;
             cFrontArm[0] = 128.0f;
             cHappy[1] = true;
         } else if (storyTime < 13.5f) {
-            // Swap positions smoothly so Child 1 steps right up to seller!
-            GLfloat s = phaseT(storyTime, 12.5f, 13.5f);
+            // Simple linear position swap so Child 1 steps up to seller
+            GLfloat s = linearT(storyTime, 12.5f, 13.5f);
             cX[1] = lerpF(-0.63f, -0.84f, s);
             cFacing[1] = (s > 0.05f && s < 0.95f) ? -1 : 1;
-            cWalk[1] = (s > 0.05f && s < 0.95f) ? tick * 7.2f : 0.0f;
-            cFrontArm[1] = 52.0f; // Holds ice cream close while moving back!
+            cFrontArm[1] = 52.0f;
             cHappy[1] = true;
 
             cX[0] = lerpF(-0.84f, -0.63f, s);
             cFacing[0] = 1;
-            cWalk[0] = (s > 0.05f && s < 0.95f) ? tick * 7.2f : 0.0f;
-            cFrontArm[0] = lerpF(128.0f, 84.0f, s);
+            cFrontArm[0] = 84.0f;
             cHappy[0] = true;
         } else if (storyTime < 14.9f) {
-            // Child 1 stands at -0.63 reaching forward for nut packet!
+            // Child 1 stands at -0.63 holding hand forward for nut packet
             cX[0] = -0.63f;
             cX[1] = -0.84f;
             cFrontArm[0] = 84.0f;
@@ -1514,13 +1519,11 @@ void drawVillageNutScene() {
             cHappy[0] = true;
             cHappy[1] = true;
         } else {
-            // Both stand happily enjoying their own treats in hand!
+            // Both stand still holding their own treats
             cX[0] = -0.63f;
             cX[1] = -0.84f;
-            cFrontArm[0] = 54.0f + 8.0f * sin(tick * 4.0f);
-            cFrontArm[1] = 54.0f + 8.0f * cos(tick * 4.0f);
-            cY[0] += 0.014f * fabs(sin(tick * 5.0f));
-            cY[1] += 0.014f * fabs(sin(tick * 5.0f + 1.2f));
+            cFrontArm[0] = 54.0f;
+            cFrontArm[1] = 54.0f;
             cHappy[0] = true;
             cHappy[1] = true;
         }
@@ -1537,7 +1540,7 @@ void drawVillageNutScene() {
         } else {
             cShowKite[0] = false;
             cShowKite[1] = false;
-            // Children walk home along winding village path -> straight through open door!
+            // Children move simply home along the village path -> straight through open door
             GLfloat startHome[2] = {41.2f, 41.9f};
             GLfloat durHome = 4.2f;
             for (int k = 0; k < 2; k++) {
@@ -1545,15 +1548,13 @@ void drawVillageNutScene() {
                 if (u >= 1.0f) {
                     cInside[k] = true;
                 } else {
-                    GLfloat su = smoothStep(u);
                     GLfloat sx = (k == 0) ? -0.63f : -0.84f;
-                    cX[k] = lerpF(sx, -0.235f, su) + 0.085f * sin(su * PI);
-                    cY[k] = lerpF(-0.60f, -0.225f, su);
-                    cScale[k] = lerpF((k == 0) ? 0.80f : 0.78f, 0.56f, su);
+                    cX[k] = lerpF(sx, -0.235f, u) + 0.085f * sin(u * PI);
+                    cY[k] = lerpF(-0.60f, -0.225f, u);
+                    cScale[k] = lerpF((k == 0) ? 0.80f : 0.78f, 0.56f, u);
                     cFacing[k] = 1;
-                    cWalk[k] = tick * 8.0f + k * 1.5f;
-                    cFrontArm[k] = 24.0f * sin(cWalk[k]);
-                    cBackArm[k]  = -24.0f * sin(cWalk[k]);
+                    cFrontArm[k] = 0.0f;
+                    cBackArm[k]  = 0.0f;
                 }
             }
         }
@@ -1565,7 +1566,7 @@ void drawVillageNutScene() {
     // Swap kite base X along with kids so strings never cross during handover!
     GLfloat kBaseX[2] = {-0.96f, -0.52f};
     if (isScene1 && storyTime >= 12.5f) {
-        GLfloat s = phaseT(storyTime, 12.5f, 13.5f);
+        GLfloat s = linearT(storyTime, 12.5f, 13.5f);
         kBaseX[0] = lerpF(-0.96f, -0.52f, s);
         kBaseX[1] = lerpF(-0.52f, -0.96f, s);
     } else if (isScene3) {
@@ -1584,7 +1585,7 @@ void drawVillageNutScene() {
                   cShirtR[k], cShirtG[k], cShirtB[k],
                   cPantR[k], cPantG[k], cPantB[k],
                   236, 188, 144, 34, 24, 20,
-                  STYLE_CHILD, cWalk[k], cBackArm[k], cFrontArm[k],
+                  STYLE_CHILD, cBackArm[k], cFrontArm[k],
                   cHappy[k], false, true, &childHandX[k], &childHandY[k]);
 
         // Kites tied to wrist while playing (move cleanly to resting hand once holding treat)
@@ -1609,7 +1610,7 @@ void drawVillageNutScene() {
         drawHuman(sellerX, sellerY, 1.05f, sellerFacing,
                   20, 152, 102, 112, 78, 46,
                   224, 174, 128, 30, 22, 18,
-                  STYLE_SELLER, sellerWalkPhase, sellerBackArm, sellerFrontArm,
+                  STYLE_SELLER, sellerBackArm, sellerFrontArm,
                   sellerHappy, false, true, &shx, &shy);
         // Basket carried cleanly in front-waist position
         drawNutBasket(sellerX + sellerFacing * 0.052f, sellerY + 0.105f, 0.80f);
@@ -1798,58 +1799,49 @@ void drawFarmingScene() {
         }
     }
 
-    // ---- Two Farmers with 100% CORRECT Walking Directions! ----
-    // 0.0s..4.4s  : Walk IN from left path  (facing = +1 RIGHT!)
-    // 4.4s..13.8s : Till & Sow slowly RIGHT (facing = +1 RIGHT!)
-    // 13.8s..15.0s: Stand proud & pick up golden harvested bundles
-    // 15.0s..19.8s: Walk OUT to left path   (facing = -1 LEFT!)
+    // ---- Two Farmers with simple linear movement ----
+    // 0.0s..4.4s  : Move IN from left path  (facing = +1 RIGHT)
+    // 4.4s..13.8s : Move slowly RIGHT       (facing = +1 RIGHT)
+    // 13.8s..15.0s: Stand holding harvested bundles
+    // 15.0s..19.6s: Move OUT to left path   (facing = -1 LEFT)
     GLfloat f1x, f2x;
     GLfloat f1y = -0.58f, f2y = -0.68f;
     int f1Facing = 1, f2Facing = 1;
-    GLfloat f1Walk = 0.0f, f2Walk = 0.0f;
     bool working = false;
     bool carryingBundles = false;
-    GLfloat hoeSwing = 0.0f;
     GLfloat f1FrontArm = 44.0f, f1BackArm = -16.0f;
     GLfloat f2FrontArm = 46.0f, f2BackArm = -18.0f;
 
     if (t < 4.4f) {
-        GLfloat u = phaseT(t, 0.0f, 4.4f);
+        GLfloat u = linearT(t, 0.0f, 4.4f);
         f1x = lerpF(-1.68f, -0.78f, u);
         f2x = lerpF(-1.95f, -0.22f, u);
-        f1Facing = 1; f2Facing = 1; // Walking RIGHT -> facing RIGHT!
-        f1Walk = tick * 7.2f;
-        f2Walk = tick * 7.2f + 1.4f;
+        f1Facing = 1; f2Facing = 1;
     } else if (t < 13.8f) {
         GLfloat u = linearT(t, 4.4f, 13.8f);
         f1x = lerpF(-0.78f, -0.22f, u);
         f2x = lerpF(-0.22f,  0.48f, u);
-        f1Facing = 1; f2Facing = 1; // Moving RIGHT -> facing RIGHT!
+        f1Facing = 1; f2Facing = 1;
         working = true;
-        f1Walk = tick * 2.2f;
-        f2Walk = tick * 2.2f + 1.1f;
-        hoeSwing = sin(tick * 5.2f);
-        f1FrontArm = 54.0f + 36.0f * hoeSwing;
-        f1BackArm  = 34.0f + 22.0f * hoeSwing;
-        f2FrontArm = 62.0f + 32.0f * sin(tick * 4.5f);
+        f1FrontArm = 54.0f;
+        f1BackArm  = 34.0f;
+        f2FrontArm = 62.0f;
         f2BackArm  = 24.0f;
     } else if (t < 15.0f) {
         f1x = -0.22f;
         f2x =  0.48f;
-        f1Facing = -1; f2Facing = -1; // Turning left toward home
+        f1Facing = -1; f2Facing = -1;
         carryingBundles = true;
         f1FrontArm = 52.0f; f1BackArm = 18.0f;
         f2FrontArm = 52.0f; f2BackArm = 18.0f;
     } else {
-        GLfloat u = phaseT(t, 15.0f, 19.6f);
+        GLfloat u = linearT(t, 15.0f, 19.6f);
         f1x = lerpF(-0.22f, -1.78f, u);
         f2x = lerpF( 0.48f, -1.68f, u);
-        f1Facing = -1; f2Facing = -1; // Walking LEFT -> facing LEFT!
+        f1Facing = -1; f2Facing = -1;
         carryingBundles = true;
-        f1Walk = tick * 7.2f;
-        f2Walk = tick * 7.2f + 1.2f;
-        f1FrontArm = 50.0f; f1BackArm = -16.0f * sin(f1Walk);
-        f2FrontArm = 50.0f; f2BackArm = -16.0f * sin(f2Walk);
+        f1FrontArm = 50.0f; f1BackArm = 18.0f;
+        f2FrontArm = 50.0f; f2BackArm = 18.0f;
     }
 
     // Farmer 1 (Orange shirt + hoe / crop bundle)
@@ -1858,14 +1850,14 @@ void drawFarmingScene() {
         drawHuman(f1x, f1y, 1.15f, f1Facing,
                   228, 148, 52, 48, 72, 118,
                   222, 170, 124, 30, 22, 18,
-                  STYLE_FARMER, f1Walk, f1BackArm, f1FrontArm,
+                  STYLE_FARMER, f1BackArm, f1FrontArm,
                   !working, false, true, &h1x, &h1y);
 
         if (!carryingBundles) {
             // Wooden hoe firmly gripped right at Farmer 1's hand (h1x, h1y)
             glPushMatrix();
             glTranslatef(h1x, h1y, 0.0f);
-            glRotatef(working ? (-16.0f + 34.0f * hoeSwing) : -32.0f, 0.0f, 0.0f, 1.0f);
+            glRotatef(working ? -20.0f : -32.0f, 0.0f, 0.0f, 1.0f);
             drawLimb(-0.03f, 0.05f, 0.14f, -0.17f, 0.008f, 110, 66, 30, true);
             setTimeColor(142, 146, 155);
             glBegin(GL_QUADS);
@@ -1873,15 +1865,6 @@ void drawFarmingScene() {
             glVertex2f(0.174f, -0.178f); glVertex2f(0.124f, -0.214f);
             glEnd();
             glPopMatrix();
-
-            // Soil puff particles on hoe strike
-            if (working && hoeSwing < -0.55f) {
-                for (int p = 0; p < 5; p++) {
-                    GLfloat px = f1x + 0.18f + 0.035f * sin(tick * 8.0f + p * 1.6f);
-                    GLfloat py = f1y + 0.020f + 0.016f * p;
-                    drawCircleA(px, py, 0.013f, 128, 94, 54, 175);
-                }
-            }
         } else {
             // Golden harvested crop bundle carried neatly on shoulder
             drawCutCropBundle(f1x + f1Facing * 0.02f, f1y + 0.24f, 1.15f);
@@ -1894,7 +1877,7 @@ void drawFarmingScene() {
         drawHuman(f2x, f2y, 1.12f, f2Facing,
                   55, 138, 188, 66, 58, 46,
                   218, 166, 120, 32, 24, 20,
-                  STYLE_FARMER, f2Walk, f2BackArm, f2FrontArm,
+                  STYLE_FARMER, f2BackArm, f2FrontArm,
                   true, false, true, &h2x, &h2y);
 
         if (!carryingBundles) {
@@ -2067,11 +2050,10 @@ void drawFerrisWheel(GLfloat cx, GLfloat cy, GLfloat radius, GLfloat angleDeg) {
 
         drawLimb(0.0f, 0.0f, 0.0f, -0.055f, 0.005f, 180, 180, 190, false);
 
-        GLfloat cheer = 128.0f + 22.0f * sin(tick * 6.0f + i * 1.3f);
         drawHuman(0.0f, -0.105f, 0.36f, (i % 2 == 0) ? 1 : -1,
                   kidShirtR[i], kidShirtG[i], kidShirtB[i],
                   42, 56, 115, 236, 188, 144, 32, 24, 20,
-                  STYLE_CHILD, 0.0f, cheer, cheer - 16.0f,
+                  STYLE_CHILD, 115.0f, 100.0f,
                   true, true, false);
 
         glColor3ub(gondolaR[i], gondolaG[i], gondolaB[i]);
@@ -2136,7 +2118,7 @@ void drawTraditionalShop(GLfloat cx, GLfloat baseY, int type) {
     drawHuman(cx - 0.04f, baseY + 0.072f, 0.62f, (type % 2 == 0) ? 1 : -1,
               keeperShirtR, keeperShirtG, keeperShirtB,
               75, 58, 44, 224, 174, 128, 32, 24, 20,
-              keeperStyle, 0.0f, -15.0f, 42.0f + 10.0f * sin(tick * 2.5f + type),
+              keeperStyle, -15.0f, 42.0f,
               true, false, false);
 
     glColor3ub(108, 66, 32);
@@ -2288,79 +2270,79 @@ void drawBalloon(GLfloat hx, GLfloat hy, int r, int g, int b, GLfloat phase) {
 }
 
 void drawFairCrowd() {
-    // Shoppers in front of the 4 shops
+    // Shoppers in front of the 4 shops (static poses)
     drawHuman(-1.30f, -0.53f, 0.66f, 1,
               225, 195, 58, 52, 72, 118, 224, 174, 128, 30, 22, 18,
-              STYLE_MAN, 0.0f, -14.0f, 48.0f + 8.0f * sin(tick * 2.2f), true, false, false);
+              STYLE_MAN, -14.0f, 48.0f, true, false, false);
     drawHuman(-1.10f, -0.55f, 0.50f, -1,
               242, 72, 72, 42, 58, 128, 236, 188, 144, 34, 24, 20,
-              STYLE_CHILD, 0.0f, -14.0f, 65.0f + 12.0f * sin(tick * 4.0f), true, false, false);
+              STYLE_CHILD, -14.0f, 65.0f, true, false, false);
 
     GLfloat bhx = 0.0f, bhy = 0.0f;
     drawHuman(-0.77f, -0.54f, 0.52f, 1,
               52, 168, 238, 44, 52, 108, 236, 188, 144, 34, 24, 20,
-              STYLE_CHILD, 0.0f, -14.0f, 92.0f, true, false, false, &bhx, &bhy);
+              STYLE_CHILD, -14.0f, 92.0f, true, false, false, &bhx, &bhy);
     drawBalloon(bhx, bhy, 255, 82, 112, 0.4f);
 
     drawHuman(-0.58f, -0.53f, 0.65f, -1,
               185, 65, 195, 228, 92, 118, 232, 182, 138, 28, 20, 18,
-              STYLE_WOMAN, 0.0f, -12.0f, 42.0f, true, false, false);
+              STYLE_WOMAN, -12.0f, 42.0f, true, false, false);
 
     drawHuman(-0.25f, -0.53f, 0.66f, 1,
               65, 188, 135, 235, 88, 95, 232, 182, 138, 28, 20, 18,
-              STYLE_WOMAN, 0.0f, -12.0f, 52.0f + 10.0f * sin(tick * 2.8f), true, false, false);
+              STYLE_WOMAN, -12.0f, 52.0f, true, false, false);
     drawHuman(-0.07f, -0.53f, 0.64f, -1,
               245, 152, 58, 195, 48, 92, 230, 180, 136, 30, 22, 18,
-              STYLE_WOMAN, 0.0f, -14.0f, 38.0f, true, false, false);
+              STYLE_WOMAN, -14.0f, 38.0f, true, false, false);
 
     drawHuman(0.26f, -0.53f, 0.68f, 1,
               58, 128, 212, 72, 62, 48, 218, 166, 120, 32, 24, 20,
-              STYLE_MAN, 0.0f, -12.0f, 46.0f, false, false, false);
+              STYLE_MAN, -12.0f, 46.0f, false, false, false);
     drawHuman(0.45f, -0.53f, 0.67f, -1,
               218, 86, 52, 52, 68, 98, 220, 168, 122, 30, 22, 18,
-              STYLE_MAN, 0.0f, -14.0f, 44.0f, true, false, false);
+              STYLE_MAN, -14.0f, 44.0f, true, false, false);
 
     drawHuman(0.76f, -0.56f, 0.50f, 1,
               250, 208, 52, 46, 62, 118, 236, 188, 144, 34, 24, 20,
-              STYLE_CHILD, 0.0f, -16.0f, 138.0f + 16.0f * sin(tick * 5.2f), true, false, false);
+              STYLE_CHILD, -16.0f, 138.0f, true, false, false);
     GLfloat bhx2 = 0.0f, bhy2 = 0.0f;
     drawHuman(1.16f, -0.57f, 0.52f, -1,
               85, 225, 115, 48, 56, 112, 236, 188, 144, 32, 24, 20,
-              STYLE_CHILD, 0.0f, -14.0f, 112.0f + 14.0f * sin(tick * 4.8f), true, false, false, &bhx2, &bhy2);
+              STYLE_CHILD, -14.0f, 112.0f, true, false, false, &bhx2, &bhy2);
     drawBalloon(bhx2, bhy2, 85, 195, 255, 2.1f);
 
-    // Strolling villagers moving smoothly left & right along foreground
+    // Villagers moving simply left & right along foreground (no walk/arm animation)
     GLfloat w1 = fmod(-1.60f + tick * 0.16f + 0.3f, 3.2f) - 1.60f;
     drawHuman(w1, -0.78f, 0.78f, 1,
               238, 148, 52, 48, 72, 118, 224, 174, 128, 30, 22, 18,
-              STYLE_MAN, tick * 6.5f, -24.0f * sin(tick * 6.5f), 24.0f * sin(tick * 6.5f), true, false, false);
+              STYLE_MAN, 0.0f, 0.0f, true, false, false);
 
     GLfloat w2 = 1.60f - fmod(tick * 0.14f + 0.9f, 3.2f);
     GLfloat bwx = 0.0f, bwy = 0.0f;
     drawHuman(w2, -0.82f, 0.58f, -1,
               252, 92, 165, 44, 58, 118, 236, 188, 144, 34, 24, 20,
-              STYLE_CHILD, tick * 7.6f, -22.0f * sin(tick * 7.6f), 85.0f, true, false, false, &bwx, &bwy);
+              STYLE_CHILD, 0.0f, 85.0f, true, false, false, &bwx, &bwy);
     drawBalloon(bwx, bwy, 255, 220, 62, 1.3f);
 
     GLfloat w3 = fmod(-1.60f + tick * 0.12f + 1.8f, 3.2f) - 1.60f;
     drawHuman(w3, -0.86f, 0.76f, 1,
               78, 185, 228, 225, 68, 92, 232, 182, 138, 28, 20, 18,
-              STYLE_WOMAN, tick * 6.0f + 1.0f, -18.0f * sin(tick * 6.0f), 18.0f * sin(tick * 6.0f), true, false, false);
+              STYLE_WOMAN, 0.0f, 0.0f, true, false, false);
 
     GLfloat w4 = 1.60f - fmod(tick * 0.18f + 2.8f, 3.2f);
     drawHuman(w4, -0.74f, 0.74f, -1,
               152, 215, 78, 62, 56, 44, 218, 166, 120, 32, 24, 20,
-              STYLE_MAN, tick * 7.0f + 2.2f, -22.0f * sin(tick * 7.0f), 22.0f * sin(tick * 7.0f), true, false, false);
+              STYLE_MAN, 0.0f, 0.0f, true, false, false);
 
     GLfloat w5 = fmod(-1.60f + tick * 0.15f + 2.6f, 3.2f) - 1.60f;
     drawHuman(w5, -0.92f, 0.60f, 1,
               255, 198, 52, 42, 62, 122, 236, 188, 144, 34, 24, 20,
-              STYLE_CHILD, tick * 7.8f + 0.8f, -22.0f * sin(tick * 7.8f), 22.0f * sin(tick * 7.8f), true, false, false);
+              STYLE_CHILD, 0.0f, 0.0f, true, false, false);
 
     GLfloat w6 = 1.60f - fmod(tick * 0.13f + 1.5f, 3.2f);
     drawHuman(w6, -0.89f, 0.76f, -1,
               235, 92, 62, 48, 72, 118, 224, 174, 128, 30, 22, 18,
-              STYLE_WOMAN, tick * 6.2f + 1.5f, -16.0f * sin(tick * 6.2f), 16.0f * sin(tick * 6.2f), true, false, false);
+              STYLE_WOMAN, 0.0f, 0.0f, true, false, false);
 }
 
 void drawNightFairScene() {
